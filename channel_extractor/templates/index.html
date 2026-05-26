@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Patchouli Handbook</title>
+    <link rel="stylesheet" href="/static/styles.css?v=20260522-1" />
+  </head>
+  <body data-page="index">
+    <main class="shell">
+      <section class="hero">
+        <div>
+          <p class="eyebrow">PATCHOULI HANDBOOK</p>
+          <h1 class="home-title">YouTube 频道到 Agent 手册</h1>
+          <p class="hero-copy">
+            输入公开频道 URL、<code>@handle</code> 或 channel ID，批量提取视频字幕并生成中文整理稿，
+            最终导出带有递进披露结构的 Patchouli handbook。
+          </p>
+        </div>
+        <div class="hero-aside">
+          <div class="stat-card">
+            <span class="stat-label">LLM 配置</span>
+            <span id="openai-status-chip" class="status-chip {{ 'is-ok' if openai_settings.configured else 'is-warn' }}">
+              {{ '已就绪' if openai_settings.configured else '缺少配置' }}
+            </span>
+            {% if not openai_settings.configured %}
+            <p id="openai-missing-fields" class="muted">缺少：{{ ", ".join(openai_settings.missing_fields) }}</p>
+            {% else %}
+            <p id="openai-missing-fields" class="muted">创建任务后会直接进入提取、整理和 handbook 生成。</p>
+            {% endif %}
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">当前运行任务</span>
+            {% if active_job_id %}
+            <a class="job-link" href="/jobs/{{ active_job_id }}">{{ active_job_id[:8] }}</a>
+            {% else %}
+            <span class="muted">当前空闲</span>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+
+      <section class="panel config-panel">
+        <div class="panel-header">
+          <h2>OpenAI 配置</h2>
+          <p>本地保存到当前应用数据目录。留空的 API Key 不会覆盖已保存值。</p>
+        </div>
+        <div class="config-summary">
+          <div>
+            <span class="stat-label">当前 API Key</span>
+            <strong id="saved-api-key">{{ openai_settings.masked_api_key or "未保存" }}</strong>
+          </div>
+          <div>
+            <span class="stat-label">当前 Model</span>
+            <strong id="saved-model">{{ openai_settings.model or "未设置" }}</strong>
+          </div>
+          <div>
+            <span class="stat-label">当前 Base URL</span>
+            <strong id="saved-base-url">{{ openai_settings.base_url or "默认 OpenAI" }}</strong>
+          </div>
+          <div>
+            <span class="stat-label">LLM 并发数</span>
+            <strong id="saved-summary-workers">{{ openai_settings.summary_workers }}</strong>
+          </div>
+        </div>
+        <form id="settings-form" class="settings-form">
+          <label class="field">
+            <span>API Key</span>
+            <input
+              id="openai-api-key"
+              name="api_key"
+              type="password"
+              placeholder="留空表示保留当前已保存的密钥"
+            />
+          </label>
+          <label class="field">
+            <span>Model</span>
+            <input
+              id="openai-model"
+              name="model"
+              type="text"
+              value="{{ openai_settings.model or '' }}"
+              placeholder="gpt-4.1-mini"
+              required
+            />
+          </label>
+          <label class="field">
+            <span>Base URL</span>
+            <input
+              id="openai-base-url"
+              name="base_url"
+              type="text"
+              value="{{ openai_settings.base_url or '' }}"
+              placeholder="留空表示默认 OpenAI"
+            />
+          </label>
+          <label class="field narrow">
+            <span>LLM 并发数</span>
+            <input
+              id="summary-workers"
+              name="summary_workers"
+              type="number"
+              min="1"
+              max="32"
+              value="{{ openai_settings.summary_workers }}"
+              required
+            />
+          </label>
+          <label class="checkbox-field">
+            <input id="clear-api-key" name="clear_api_key" type="checkbox" />
+            <span>清空当前已保存的 API Key</span>
+          </label>
+          <button id="save-settings" class="button secondary" type="submit">保存配置</button>
+        </form>
+        <p id="settings-message" class="message" hidden></p>
+      </section>
+
+      <section class="panel compose-panel">
+        <div class="panel-header">
+          <h2>创建任务</h2>
+          <p>默认只抓取 <code>/videos</code> tab，不包含 Shorts 和 Live。</p>
+        </div>
+        <form id="job-form" class="job-form">
+          <label class="field">
+            <span>频道输入</span>
+            <input
+              id="channel-input"
+              name="channel_input"
+              type="text"
+              placeholder="https://www.youtube.com/@channel 或 UC..."
+              required
+            />
+          </label>
+          <label class="field narrow">
+            <span>最大视频数</span>
+            <input
+              id="max-videos"
+              name="max_videos"
+              type="number"
+              min="1"
+              max="500"
+              placeholder="留空表示全量"
+            />
+          </label>
+          <button id="submit-job" class="button primary" type="submit">开始提取</button>
+        </form>
+        <p id="form-message" class="message" hidden></p>
+      </section>
+
+      <section class="panel history-panel">
+        <div class="panel-header">
+          <h2>最近任务</h2>
+          <p>刷新页面后仍可查看历史与当前状态。</p>
+        </div>
+        {% if jobs %}
+        <div class="job-list">
+          {% for job in jobs %}
+          <a class="job-card" href="/jobs/{{ job.id }}">
+            <div class="job-card-header">
+              <strong>{{ job.channel_title or job.channel_input }}</strong>
+              <span class="status-chip" data-status="{{ job.status }}">{{ job.status | job_status_label }}</span>
+            </div>
+            <p class="muted job-meta">{{ job.created_at }}</p>
+            <p class="job-meta">{{ job.counts.summary_done }}/{{ job.counts.total_videos }} 已整理</p>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+          <p>还没有任务。提交一个频道后，这里会保留历史记录。</p>
+        </div>
+        {% endif %}
+      </section>
+    </main>
+    <script src="/static/app.js?v=20260521-2"></script>
+  </body>
+</html>

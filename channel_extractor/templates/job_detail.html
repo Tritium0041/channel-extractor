@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>任务详情 - {{ job.id }}</title>
+    <link rel="stylesheet" href="/static/styles.css?v=20260522-1" />
+  </head>
+  <body data-page="detail" data-job-id="{{ job.id }}">
+    <main class="shell shell-detail">
+      <section class="hero hero-detail">
+        <div>
+          <a class="back-link" href="/">← 返回首页</a>
+          <p class="eyebrow">PATCHOULI JOB DETAIL</p>
+          <h1 id="job-title">{{ job.channel_title or job.channel_input }}</h1>
+          <p class="hero-copy">
+            任务 ID：<code>{{ job.id }}</code>
+          </p>
+        </div>
+        <div class="hero-actions">
+          <button
+            id="resume-job-button"
+            class="button secondary"
+            type="button"
+            {% if job.status not in ["partial", "interrupted"] %}hidden{% endif %}
+            {% if not job.llm_configured %}disabled{% endif %}
+          >
+            恢复任务
+          </button>
+          <button
+            id="retry-failures-button"
+            class="button secondary"
+            type="button"
+            {% if job.status != "failed" and not job.counts.transcript_failed and not job.counts.summary_failed %}hidden{% endif %}
+            {% if not job.llm_configured %}disabled{% endif %}
+          >
+            重试失败项
+          </button>
+          <a id="export-link" class="button primary" href="/api/jobs/{{ job.id }}/export">下载导出</a>
+        </div>
+      </section>
+
+      <section class="detail-grid">
+        <div class="panel summary-panel">
+          <div class="panel-header">
+          <h2>任务状态</h2>
+            <span id="job-status-chip" class="status-chip" data-status="{{ job.status }}">{{ job.status | job_status_label }}</span>
+          </div>
+          <div class="summary-grid">
+            <div>
+              <span class="stat-label">当前阶段</span>
+              <strong id="job-phase">{{ job.phase | job_status_label }}</strong>
+            </div>
+            <div>
+              <span class="stat-label">频道链接</span>
+              <a id="channel-link" class="job-link" href="{{ job.normalized_channel_url or '#' }}" target="_blank" rel="noreferrer">
+                {{ job.normalized_channel_url or '待解析' }}
+              </a>
+            </div>
+            <div>
+              <span class="stat-label">当前视频</span>
+              <strong id="current-video">{{ job.current_video_title or '空闲' }}</strong>
+            </div>
+            <div>
+              <span class="stat-label">最近错误</span>
+              <strong id="job-error-message">{{ job.error_message or '无' }}</strong>
+            </div>
+          </div>
+          <div class="count-grid">
+            <div class="count-card">
+              <span class="stat-label">总视频</span>
+              <strong id="count-total">{{ job.counts.total_videos }}</strong>
+            </div>
+            <div class="count-card">
+              <span class="stat-label">字幕成功</span>
+              <strong id="count-transcript-done">{{ job.counts.transcript_done }}</strong>
+            </div>
+            <div class="count-card">
+              <span class="stat-label">字幕跳过</span>
+              <strong id="count-transcript-skipped">{{ job.counts.transcript_skipped }}</strong>
+            </div>
+            <div class="count-card">
+              <span class="stat-label">字幕失败</span>
+              <strong id="count-transcript-failed">{{ job.counts.transcript_failed }}</strong>
+            </div>
+            <div class="count-card">
+              <span class="stat-label">整理完成</span>
+              <strong id="count-summary-done">{{ job.counts.summary_done }}</strong>
+            </div>
+            <div class="count-card">
+              <span class="stat-label">整理失败</span>
+              <strong id="count-summary-failed">{{ job.counts.summary_failed }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel error-panel">
+          <div class="panel-header">
+            <h2>错误记录</h2>
+            <p id="error-summary">{{ job.errors | length }} 条记录，列表内滚动查看。</p>
+          </div>
+          <ul id="error-list" class="stack-list">
+            {% for error in job.errors %}
+            <li class="error-item">
+              <div class="error-item-header">
+                <strong>{{ error.code }}</strong>
+                <span class="muted">{{ error.created_at }}</span>
+              </div>
+              <p class="error-message">{{ error.message }}</p>
+              <details class="error-details">
+                <summary>查看完整错误</summary>
+                <p>{{ error.message }}</p>
+              </details>
+            </li>
+            {% else %}
+            <li class="muted">暂无错误</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+
+      <section class="detail-grid detail-grid-actions">
+        <div class="panel integration-panel">
+          <div class="panel-header">
+            <h2>Patchouli handbook</h2>
+            <span id="handbook-status-chip" class="status-chip" data-status="{{ job.handbook.status }}">{{ job.handbook.status | handbook_status_label }}</span>
+          </div>
+          <div class="summary-grid">
+            <div>
+              <span class="stat-label">手册名称</span>
+              <strong id="handbook-title">{{ job.handbook.book_title or "尚未生成" }}</strong>
+            </div>
+            <div>
+              <span class="stat-label">分类数</span>
+              <strong id="handbook-category-count">{{ job.handbook.category_count }}</strong>
+            </div>
+            <div>
+              <span class="stat-label">条目数</span>
+              <strong id="handbook-entry-count">{{ job.handbook.entry_count }}</strong>
+            </div>
+            <div>
+              <span class="stat-label">来源视频</span>
+              <strong id="handbook-source-count">{{ job.handbook.source_videos }}</strong>
+            </div>
+            <div>
+              <span class="stat-label">最近生成</span>
+              <strong id="handbook-last-run">{{ job.handbook.last_run_at or "尚未执行" }}</strong>
+            </div>
+            <div>
+              <span class="stat-label">错误</span>
+              <strong id="handbook-error">{{ job.handbook.error_message or "无" }}</strong>
+            </div>
+          </div>
+          <p class="muted">输出目录为 <code>manifest.json</code>、<code>GUIDE.md</code>、<code>INDEX.md</code>、<code>categories/</code>、<code>evidence/</code> 和薄入口 <code>entry_skill/SKILL.md</code>。</p>
+          <div class="action-row">
+            <button id="build-handbook-button" class="button secondary" type="button">生成 handbook</button>
+          </div>
+          <p class="artifact-path">输出目录：<code id="handbook-output-dir">{{ job.handbook.output_dir or "尚未生成" }}</code></p>
+          <p class="artifact-path">GUIDE.md：<code id="handbook-guide-path">{{ job.handbook.guide_path or "尚未生成" }}</code></p>
+          <p class="artifact-path">INDEX.md：<code id="handbook-index-path">{{ job.handbook.index_path or "尚未生成" }}</code></p>
+          <p class="artifact-path">入口 SKILL.md：<code id="handbook-entry-skill-path">{{ job.handbook.entry_skill_path or "尚未生成" }}</code></p>
+          <p class="artifact-path">Manifest：<code id="handbook-manifest-path">{{ job.handbook.manifest_path or "尚未生成" }}</code></p>
+          <p id="build-handbook-message" class="message" hidden></p>
+        </div>
+      </section>
+
+      <section class="panel table-panel">
+        <div class="panel-header">
+          <h2>视频明细</h2>
+          <p>页面每 2 秒轮询一次，进度会自动更新。</p>
+        </div>
+        <div class="table-wrap">
+          <table class="video-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>标题</th>
+                <th>状态</th>
+                <th>字幕</th>
+                <th>整理</th>
+                <th>输出</th>
+              </tr>
+            </thead>
+            <tbody id="videos-table-body">
+              {% for video in job.videos %}
+              <tr>
+                <td>{{ video.sequence }}</td>
+                <td>{{ video.title }}</td>
+                <td>{{ video.status | video_status_label }}</td>
+                <td>{{ video.transcript_status | field_status_label }}</td>
+                <td>{{ video.summary_status | field_status_label }}</td>
+                <td>
+                  {% if video.clean_md_path %}
+                  <div class="output-stack">
+                    <span><span class="file-kind">MD</span><code>{{ video.clean_md_path }}</code></span>
+                    {% if video.clean_json_path %}
+                    <span><span class="file-kind">JSON</span><code>{{ video.clean_json_path }}</code></span>
+                    {% endif %}
+                  </div>
+                  {% elif video.raw_path %}
+                  <span><span class="file-kind">RAW</span><code>{{ video.raw_path }}</code></span>
+                  {% else %}
+                  <span class="muted">尚无文件</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="6" class="muted">等待任务写入视频列表。</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+    <script src="/static/app.js?v=20260521-2"></script>
+  </body>
+</html>

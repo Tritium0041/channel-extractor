@@ -1,0 +1,41 @@
+from __future__ import annotations
+
+from patchouli_handbook import (
+    HandbookBlueprint,
+    HandbookBuilder,
+    HandbookCategory,
+    HandbookEntry,
+    HandbookGlossaryItem,
+    chunk_documents,
+    format_summary_document,
+    normalize_blueprint,
+    render_category_markdown,
+    render_entry_markdown,
+    render_entry_skill_markdown,
+    render_evidence_markdown,
+    render_glossary_markdown,
+    render_guide_markdown,
+    render_index_markdown,
+    render_manifest,
+    render_source_index_markdown,
+)
+
+__all__ = [
+    "HandbookBlueprint",
+    "HandbookBuilder",
+    "HandbookCategory",
+    "HandbookEntry",
+    "HandbookGlossaryItem",
+    "chunk_documents",
+    "format_summary_document",
+    "normalize_blueprint",
+    "render_category_markdown",
+    "render_entry_markdown",
+    "render_entry_skill_markdown",
+    "render_evidence_markdown",
+    "render_glossary_markdown",
+    "render_guide_markdown",
+    "render_index_markdown",
+    "render_manifest",
+    "render_source_index_markdown",
+]
